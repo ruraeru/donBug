@@ -633,16 +633,80 @@ class AppStore extends ChangeNotifier {
     );
   }
 
-  /// 매장 인건비(세전 합계). 상수로 둔 지난 달은 그 값을 쓴다.
+  /// 매장 인건비(세전 합계). 정산 확정한 달은 고정 값, 상수로 둔 지난 달은 그 값을 쓴다.
   int laborTotal(int year, int month, {bool projected = false}) {
     final first = DateTime(year, month);
     year = first.year;
     month = first.month;
+    if (settlementOf(year, month) != null) {
+      return payrollRows(year, month).fold(0, (sum, r) => sum + r.$2.gross);
+    }
     final fixed = store.monthlyTotals[ym(first)];
     if (fixed != null) return fixed;
     return state.staff
         .where((s) => s.storeId == store.id && s.status != StaffStatus.pending)
         .fold(0, (sum, s) => sum + payslip(s.id, year, month, projected: projected).gross);
+  }
+
+  /// 지금 매장의 그 달 인건비 정산 확정. 없으면 null.
+  PayrollSettlement? settlementOf(int year, int month) => store.settlements[ym(DateTime(year, month))];
+
+  /// 그 달이 끝났는지(정산 확정은 끝난 달만).
+  bool monthOver(int year, int month) => !DateTime(year, month + 1).isAfter(today);
+
+  /// 인건비 화면·PDF 의 직원별 급여. 확정한 달은 고정 금액(근무 기록 목록만 지금 계산), 아니면 실시간 계산.
+  /// 대상: 가입 대기 제외, 퇴사자는 그 달 급여가 있을 때만(인건비 합계와 같은 대상).
+  List<(Staff, Payslip)> payrollRows(int year, int month, {bool projected = false}) {
+    final settled = settlementOf(year, month);
+    if (settled != null) {
+      return [
+        for (final r in settled.rows)
+          if (staffById(r.staffId) case final s?)
+            (
+              s,
+              Payslip(
+                minutes: r.minutes,
+                base: r.base,
+                weeklyHoliday: r.weeklyHoliday,
+                premium: r.premium,
+                deduction: r.deduction,
+                entries: payslip(s.id, year, month).entries,
+              ),
+            ),
+      ];
+    }
+    return [
+      for (final s in state.staff)
+        if (s.storeId == store.id && s.status != StaffStatus.pending)
+          (s, payslip(s.id, year, month, projected: projected)),
+    ].where((r) => r.$1.active || r.$2.gross > 0).toList();
+  }
+
+  /// 인건비 정산 확정: 그 달 직원별 금액을 지금 값으로 고정한다. 끝난 달만(아니면 false).
+  /// 서버 모드는 서버가 다시 계산해 저장한 값으로 다시 읽는다.
+  bool settlePayroll(int year, int month) {
+    if (!monthOver(year, month) || settlementOf(year, month) != null) return false;
+    store.settlements[ym(DateTime(year, month))] = PayrollSettlement(confirmedAt: _iso(now), rows: [
+      for (final (s, p) in payrollRows(year, month))
+        SettledPay(
+          staffId: s.id,
+          minutes: p.minutes,
+          base: p.base,
+          weeklyHoliday: p.weeklyHoliday,
+          premium: p.premium,
+          deduction: p.deduction,
+        ),
+    ]);
+    _commit();
+    _remote((api) => api.post('${_sp(store.id)}/payroll-settlements/${ym(DateTime(year, month))}'));
+    return true;
+  }
+
+  /// 정산 확정 취소: 다시 실시간 계산 값으로 돌아간다.
+  void cancelPayrollSettlement(int year, int month) {
+    if (store.settlements.remove(ym(DateTime(year, month))) == null) return;
+    _commit();
+    _remote((api) => api.delete('${_sp(store.id)}/payroll-settlements/${ym(DateTime(year, month))}'));
   }
 
   // ───────────────────────── 알림 ─────────────────────────

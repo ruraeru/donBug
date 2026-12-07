@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/app_scope.dart';
 import '../../data/format.dart';
@@ -7,6 +8,8 @@ import '../../theme.dart';
 import '../../data/payroll.dart';
 import '../../widgets/common.dart';
 import 'web_common.dart';
+import 'web_download.dart';
+import 'web_payroll_pdf.dart';
 
 /// W4 인건비·급여 정산 (콘텐츠 영역). 이번 달은 남은 예정 근무까지 포함한 예상치.
 class WebPayrollScreen extends StatefulWidget {
@@ -31,12 +34,9 @@ class _WebPayrollScreenState extends State<WebPayrollScreen> {
     final total = store.laborTotal(month.year, month.month, projected: current);
     final last = store.laborTotal(month.year, month.month - 1);
     final diff = last == 0 ? 0 : ((total - last) / last * 100).round();
-    // 인건비 합계와 같은 대상(가입 대기 제외). 퇴사자는 그 달 급여가 있을 때만.
-    final rows = [
-      for (final s in store.state.staff)
-        if (s.storeId == store.store.id && s.status != StaffStatus.pending)
-          (s, store.payslip(s.id, month.year, month.month, projected: current)),
-    ].where((r) => r.$1.active || r.$2.gross > 0).toList();
+    // 정산 확정한 달은 고정 금액. PDF 도 이 값을 그대로 쓴다.
+    final settled = store.settlementOf(month.year, month.month);
+    final rows = store.payrollRows(month.year, month.month, projected: current);
     final trend = [
       for (var i = 5; i >= 0; i--)
         if (!DateTime(month.year, month.month - i).isBefore(earliest))
@@ -48,19 +48,63 @@ class _WebPayrollScreenState extends State<WebPayrollScreen> {
     final missingClockOut = rows.fold(0, (n, r) => n + r.$2.missingClockOut);
     final maxTrend = trend.fold(1, (m, x) => x.$2 > m ? x.$2 : m);
     bool isLast(int i) => i == trend.length - 1;
-    void later() => showToast(context, '추후 개발 예정이에요');
+    String stamp(String iso) {
+      final t = DateTime.parse(iso);
+      return '${dotDate(t)} ${clock(t)}';
+    }
+
+    Future<void> exportPdf() async {
+      final bytes = await payrollPdf(
+        font: await rootBundle.load(payrollPdfFont),
+        storeName: store.store.name,
+        month: month,
+        createdAt: store.now,
+        rows: [for (final (s, p) in rows) (store.personOf(s).fullName, s.kind.label, p)],
+        settledAt: settled?.confirmedAt,
+        projected: current,
+      );
+      if (!context.mounted) return;
+      final ok = downloadBytes(bytes, '인건비_${store.store.name}_${ym(month)}.pdf', 'application/pdf');
+      showToast(context, ok ? 'PDF 를 저장했어요' : 'PDF 저장은 웹에서만 돼요');
+    }
+
+    void settle() {
+      if (!store.monthOver(month.year, month.month)) {
+        showToast(context, '${month.month}월은 아직 끝나지 않아 정산을 확정할 수 없어요. 다음 달 1일부터 확정해 주세요');
+        return;
+      }
+      if (store.settlePayroll(month.year, month.month)) showToast(context, '${month.month}월 정산을 확정했어요');
+    }
+
+    Future<void> cancelSettle() async {
+      final ok = await showConfirmDialog(context,
+          title: '${month.month}월 정산 확정을 취소할까요?',
+          message: '고정한 금액이 지워지고 지금 근태 기록으로 다시 계산해요.',
+          confirmLabel: '확정 취소',
+          confirmVariant: AppButtonVariant.danger);
+      if (!ok || !context.mounted) return;
+      store.cancelPayrollSettlement(month.year, month.month);
+      showToast(context, '${month.month}월 정산 확정을 취소했어요');
+    }
 
     return WebPage(
       title: '인건비 · 급여 정산',
-      subtitle: '${month.year}년 ${month.month}월 · 근태 기록 기준 자동 계산'
-          '${current ? ' · 남은 근무는 예정대로 계산' : ''}',
+      subtitle: settled != null
+          ? '${month.year}년 ${month.month}월 · 정산 확정 금액(확정 뒤 바뀐 근태는 반영하지 않아요)'
+          : '${month.year}년 ${month.month}월 · 근태 기록 기준 자동 계산'
+              '${current ? ' · 남은 근무는 예정대로 계산' : ''}',
       actions: [
         SizedBox(
           height: 42,
           child: MonthNav(month: month, max: thisMonth, min: earliest, onChanged: (m) => setState(() => _month = m)),
         ),
-        WebButton('PDF 내보내기', style: WebButtonStyle.outline, onPressed: later),
-        WebButton('정산 확정', onPressed: later),
+        WebButton('PDF 내보내기', style: WebButtonStyle.outline, onPressed: exportPdf),
+        if (settled == null)
+          WebButton('정산 확정', onPressed: settle)
+        else ...[
+          Pill('확정됨 · ${stamp(settled.confirmedAt)}'),
+          WebButton('확정 취소', style: WebButtonStyle.outline, onPressed: cancelSettle),
+        ],
       ],
       children: [
         if (missingClockOut > 0)
