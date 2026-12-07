@@ -19,7 +19,12 @@ class EmployerPayrollDetailScreen extends StatelessWidget {
     final s = store.staffById(staffId);
     if (s == null) return const MissingScreen(title: '급여 상세');
     final current = month.year == store.today.year && month.month == store.today.month;
-    final p = store.payslip(s.id, month.year, month.month, projected: current);
+    // 정산 확정한 달은 고정 금액.
+    final p = store.payrollRows(month.year, month.month, projected: current)
+            .where((r) => r.$1.id == s.id)
+            .firstOrNull
+            ?.$2 ??
+        store.payslip(s.id, month.year, month.month, projected: current);
     final edited = store.state.attendance
         .where((a) =>
             a.staffId == s.id &&

@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/tab_shell.dart';
 import '../employee/notification_center_screen.dart';
+import '../web/web_pos_qr_screen.dart';
 import 'ai_labor_assistant_screen.dart';
 import 'attendance_screen.dart';
 import 'employer_parts.dart';
@@ -171,6 +172,15 @@ class EmployerDashboardScreen extends StatelessWidget {
               subtitle: '재직 ${store.activeStaff.length}명',
               trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
               onTap: () => _push(context, const StaffManagementScreen()),
+            ),
+            const SizedBox(height: 12),
+            PersonRow(
+              avatar: const LetterAvatar('QR',
+                  color: AppColors.textSecondary, background: AppColors.bg),
+              title: '출근 QR',
+              subtitle: '직원이 이 화면을 스캔해 출퇴근을 기록해요',
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
+              onTap: () => _push(context, const WebPosQrScreen()),
             ),
             const SizedBox(height: 12),
             PersonRow(
