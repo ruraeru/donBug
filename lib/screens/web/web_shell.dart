@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../data/app_scope.dart';
@@ -33,7 +34,15 @@ abstract final class WebMenu {
   static const ai = 7;
   static const templates = 8;
   static const settings = 9;
+
+  /// 메뉴별 주소 경로(`/dashboard`, `/schedule` …). 번호 순서.
+  static const paths = [
+    'dashboard', 'schedule', 'staff', 'substitute', 'payroll', 'documents', 'notice', 'ai', 'templates', 'settings',
+  ];
 }
+
+/// 웹: 앱을 연 주소의 경로(`/schedule` 로 들어오거나 새로고침한 경우). 첫 [WebShell] 이 한 번 쓰고 비운다.
+String? initialWebPath;
 
 /// 사장님 웹 셸. 폭 1100 이상은 사이드바(240), 800–1100 은 아이콘 레일, 800 미만은 상단 바 + 서랍.
 class WebShell extends StatefulWidget {
@@ -67,17 +76,45 @@ class _WebShellState extends State<WebShell> {
   final _contentKey = GlobalKey();
   int _page = 0;
 
-  Future<void> _select(int i) async {
+  /// 거쳐 온 메뉴. 브라우저 뒤로가기가 사이트를 나가지 않고 이전 메뉴로 돌아간다.
+  final _back = <int>[];
+
+  @override
+  void initState() {
+    super.initState();
+    final i = WebMenu.paths.indexOf((initialWebPath ?? '').replaceAll('/', ''));
+    initialWebPath = null;
+    if (i >= 0) _page = i;
+    _announce();
+  }
+
+  /// 주소창을 지금 메뉴 경로로 바꾼다. Flutter 웹(Navigator 1)은 브라우저 기록을 한 칸만 쓰므로 주소만 바뀌고
+  /// 기록은 쌓이지 않는다. 뒤로가기는 [_back] 으로 처리한다(앞으로가기는 없다).
+  void _announce() => SystemNavigator.routeInformationUpdated(uri: Uri(path: '/${WebMenu.paths[_page]}'));
+
+  /// [back] 은 뒤로가기로 돌아가는 이동(거쳐 온 메뉴에 쌓지 않는다). 이동했으면 true.
+  Future<bool> _select(int i, {bool back = false}) async {
     if (i != _page && AppScope.read(context).scheduleDirty) {
       final ok = await showConfirmDialog(context,
           title: '저장하지 않은 변경 사항이 있어요',
           message: '이동하면 저장하지 않은 근무표 변경 사항이 사라져요.',
           confirmLabel: '이동',
           confirmVariant: AppButtonVariant.danger);
-      if (!ok || !mounted) return;
+      if (!ok || !mounted) return false;
     }
     if (_scaffold.currentState?.isDrawerOpen ?? false) Navigator.pop(context);
-    setState(() => _page = i);
+    if (i == _page) return true;
+    setState(() {
+      if (!back) _back.add(_page);
+      _page = i;
+    });
+    _announce();
+    return true;
+  }
+
+  Future<void> _goBack() async {
+    if (_back.isEmpty) return;
+    if (await _select(_back.last, back: true) && mounted) setState(_back.removeLast);
   }
 
   Widget _content() => KeyedSubtree(key: _contentKey, child: _pageBody());
@@ -285,7 +322,16 @@ class _WebShellState extends State<WebShell> {
       );
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+  Widget build(BuildContext context) => PopScope(
+        // 거쳐 온 메뉴가 있으면 뒤로가기를 가로채 이전 메뉴로 간다. 없으면 평소대로(사이트를 나감).
+        canPop: _back.isEmpty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _goBack();
+        },
+        child: _layout(),
+      );
+
+  Widget _layout() => LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth;
         if (w < 800) {
           return Scaffold(

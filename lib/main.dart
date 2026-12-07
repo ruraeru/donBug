@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/api_client.dart';
@@ -22,7 +23,14 @@ import 'theme.dart';
 const _storageKey = 'donbug.state';
 
 Future<void> main() async {
+  // 웹 주소를 `/#/…` 대신 `/schedule` 같은 경로로 쓴다(웹이 아니면 아무 일도 하지 않는다).
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
+  // Navigator 가 주소를 '/' 로 바꾸기 전에 들어온 경로와 해시(카카오 로그인 복귀)를 잡아 둔다.
+  if (kIsWeb) {
+    initialWebPath = Uri.base.path;
+    initialWebFragment = Uri.base.fragment;
+  }
   final prefs = await SharedPreferences.getInstance();
   // 서버 모드는 상태를 기기에 저장하지 않는다. 자리표시 시드는 reload 끝나기 전엔 화면에 안 나온다(WebBoot 가 로딩 표시).
   final store = useApi
