@@ -5,7 +5,7 @@ Flutter app (돈벌래 - 스마트 매장 관리 앱). 소상공인 사장님·�
 현재 상태: **서버 연동 운영 중** (`https://donbug.ruraeru.xyz`). 백엔드는 Spring Boot (github.com/halo518/MoneyBug), 배포는 github.com/ruraeru/donBug_deploy (Docker, 이 레포는 submodule). 배포·운영 방법은 그 레포의 README.md·CLAUDE.md.
 - **서버 모드가 기본.** `AppStore.api` 가 있으면 `store.remote`. `--dart-define=DEMO=true` 로 빌드하면 예전처럼 기기 안 시드 데이터로 도는 데모 모드. `--dart-define=API_BASE=...` 로 서버 주소를 바꾼다(앱 기본 `https://donbug.ruraeru.xyz`, 웹은 같은 origin).
 - 계약: `lib/data/models.dart` 의 JSON 이 FE↔BE 계약이다. 백엔드가 이 모양에 맞춘다. 서버는 `GET /api/v1/me/state` 로 `AppState` JSON 을 그대로 준다.
-- 로그인: 카카오(웹 = 서버 리다이렉트, 앱 = `flutter_web_auth_2` 로 서버 OAuth → `donbug://auth`). 테스트 계정 = 로그인 화면 로고 길게 누르기 → 서버 `TEST_LOGIN_TOKEN` 값 입력.
+- 로그인: 카카오(웹 = 서버 리다이렉트, 앱 = `flutter_web_auth_2` 로 서버 OAuth → `donbug://auth`). 테스트 계정 = 로그인 화면 로고 길게 누르기 → 서버 `TEST_LOGIN_TOKEN` 값 입력. 이메일 = `lib/screens/email_auth_screen.dart`(`EmailAuthScreen`: 로그인·회원가입·비밀번호 재설정, 앱·웹 공용, 서버 모드만. 가입·재설정은 메일 인증 코드). 토큰을 받은 뒤 진입은 `enterWithTokens`(`mobile_boot.dart`).
 - 웹: 사장님 PC 대시보드. 폭 700 미만(폰 브라우저)이거나 알바생이면 모바일 앱 화면을 웹에서 그대로 띄운다.
 - AI: 노무 도우미(앱 B6·웹 W7, 매장 사장님의 자체 LLM — 화면 라벨은 "AI"), AI 근무표 생성(웹, Ollama). 답 아래 근거 조항 칩(`citations`). 웹 W7 서버 모드에 "매장 노무 점검"(`labor-audit`, 결과는 화면에 있는 동안만). 앱 B6 진입은 알바생 MY "AI 노무 도우미"(서버 모드만, 알바생 인사·추천 질문), 사장님 홈 "AI 노무 도우미" 줄·서류 탭 "AI 노무 도우미에게 물어보기"(서버·데모 모드 모두).
 

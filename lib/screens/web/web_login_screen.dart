@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../theme.dart';
+import '../email_auth_screen.dart';
 import '../mobile_boot.dart';
 import 'web_common.dart';
 
@@ -43,6 +44,13 @@ class WebLoginScreen extends StatelessWidget {
                 ],
                 WebButton('카카오로 로그인',
                     style: WebButtonStyle.dark, height: 50, expand: true, onPressed: onKakao),
+                const SizedBox(height: 10),
+                WebButton('이메일로 로그인',
+                    style: WebButtonStyle.outline,
+                    height: 50,
+                    expand: true,
+                    onPressed: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const EmailAuthScreen()))),
               ]),
             ),
           ),

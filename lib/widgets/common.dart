@@ -624,7 +624,13 @@ class AppTextField extends StatelessWidget {
     this.onChanged,
     this.won = false,
     this.suffix,
+    this.obscureText = false,
+    this.autofillHints,
   });
+
+  /// 비밀번호처럼 글자를 가릴지.
+  final bool obscureText;
+  final Iterable<String>? autofillHints;
 
   final TextEditingController controller;
   final String? hint;
@@ -652,6 +658,8 @@ class AppTextField extends StatelessWidget {
       maxLines: maxLines,
       maxLength: maxLength,
       onChanged: onChanged,
+      obscureText: obscureText,
+      autofillHints: autofillHints,
       style: AppText.style(15),
       decoration: InputDecoration(
         hintText: hint,

@@ -4,6 +4,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../data/app_scope.dart';
 import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../email_auth_screen.dart';
 import '../mobile_boot.dart';
 import 'kakao_consent_screen.dart';
 import '../web/web_url.dart';
@@ -59,6 +61,14 @@ class LoginScreen extends StatelessWidget {
                                 context,
                                 MaterialPageRoute(
                                     builder: (_) => const KakaoConsentScreen()))),
+                    // 데모에는 서버가 없어 이메일 로그인이 없다.
+                    if (AppScope.read(context).remote) ...[
+                      const SizedBox(height: 10),
+                      AppButton('이메일로 시작하기',
+                          variant: AppButtonVariant.outline,
+                          onPressed: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => const EmailAuthScreen()))),
+                    ],
                     const SizedBox(height: 12),
                     Text('로그인 후 사장님 / 알바생 역할을 선택해요',
                         style: AppText.style(
