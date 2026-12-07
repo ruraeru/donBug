@@ -97,7 +97,14 @@ void main() {
     await _tap(t, '가입하기');
     expect(sent.containsKey('/api/auth/email/signup'), isFalse);
 
+    // 비밀번호 확인이 다르면 보내지 않는다.
     await t.enterText(_field('비밀번호'), 'password1');
+    await t.enterText(_field('비밀번호 확인'), 'password2');
+    await _tap(t, '가입하기');
+    expect(sent.containsKey('/api/auth/email/signup'), isFalse);
+    expect(find.text('비밀번호 확인이 비밀번호와 달라요'), findsOneWidget);
+
+    await t.enterText(_field('비밀번호 확인'), 'password1');
     await _tap(t, '가입하기');
     expect(sent['/api/auth/email/signup'],
         {'email': 'new@x.kr', 'code': '123456', 'password': 'password1', 'name': '김알바'});

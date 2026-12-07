@@ -5,7 +5,7 @@ Flutter app (돈벌래 - 스마트 매장 관리 앱). 소상공인 사장님·�
 현재 상태: **서버 연동 운영 중** (`https://donbug.ruraeru.xyz`). 백엔드는 Spring Boot (github.com/halo518/MoneyBug), 배포는 github.com/ruraeru/donBug_deploy (Docker, 이 레포는 submodule). 배포·운영 방법은 그 레포의 README.md·CLAUDE.md.
 - **서버 모드가 기본.** `AppStore.api` 가 있으면 `store.remote`. `--dart-define=DEMO=true` 로 빌드하면 예전처럼 기기 안 시드 데이터로 도는 데모 모드. `--dart-define=API_BASE=...` 로 서버 주소를 바꾼다(앱 기본 `https://donbug.ruraeru.xyz`, 웹은 같은 origin).
 - 계약: `lib/data/models.dart` 의 JSON 이 FE↔BE 계약이다. 백엔드가 이 모양에 맞춘다. 서버는 `GET /api/v1/me/state` 로 `AppState` JSON 을 그대로 준다.
-- 로그인: 카카오(웹 = 서버 리다이렉트, 앱 = `flutter_web_auth_2` 로 서버 OAuth → `donbug://auth`). 테스트 계정 = 로그인 화면 로고 길게 누르기 → 서버 `TEST_LOGIN_TOKEN` 값 입력. 이메일 = `lib/screens/email_auth_screen.dart`(`EmailAuthScreen`: 로그인·회원가입·비밀번호 재설정, 앱·웹 공용, 서버 모드만. 가입·재설정은 메일 인증 코드). 토큰을 받은 뒤 진입은 `enterWithTokens`(`mobile_boot.dart`).
+- 로그인: 카카오(웹 = 서버 리다이렉트, 앱 = `flutter_web_auth_2` 로 서버 OAuth → `donbug://auth`). 테스트 계정 = 로그인 화면 로고 길게 누르기 → 서버 `TEST_LOGIN_TOKEN` 값 입력. 이메일 = `lib/screens/email_auth_screen.dart`(`EmailAuthScreen`: 로그인·회원가입·비밀번호 재설정, 앱·웹 공용, 서버 모드만. 가입·재설정은 메일 인증 코드, 가입은 비밀번호 확인칸). 토큰을 받은 뒤 진입은 `enterWithTokens`(`mobile_boot.dart`).
 - 웹: 사장님 PC 대시보드. 폭 700 미만(폰 브라우저)이거나 알바생이면 모바일 앱 화면을 웹에서 그대로 띄운다.
 - AI: 노무 도우미(앱 B6·웹 W7, 매장 사장님의 자체 LLM — 화면 라벨은 "AI"), AI 근무표 생성(웹, Ollama). 답 아래 근거 조항 칩(`citations`). 웹 W7 서버 모드에 "매장 노무 점검"(`labor-audit`, 결과는 화면에 있는 동안만). 앱 B6 진입은 알바생 MY "AI 노무 도우미"(서버 모드만, 알바생 인사·추천 질문), 사장님 홈 "AI 노무 도우미" 줄·서류 탭 "AI 노무 도우미에게 물어보기"(서버·데모 모드 모두).
 
@@ -95,7 +95,7 @@ Flutter SDK는 PATH에 없음. 프로젝트 루트의 로컬 SDK 사용 (`/flutt
 - `lib/screens/mobile_boot.dart` — 앱 서버 모드 진입: `MobileBoot`, `kakaoAppLogin`, `testAccountLogin`, `enterApp`(매장 없음 → 역할 선택, 가입 대기 → 대기 화면, 그 밖 → 역할별 셸).
 - `lib/screens/employee/` — 알바생 화면. 전용 위젯은 `employee_parts.dart`(`CheckLine`, `ShiftHeroCard`, `TabTitle`, `SignaturePad`, `shiftStatus`).
 - `lib/screens/employer/` — 사장님 화면. 대시보드 매장 이름 → `OwnerStoreSwitchScreen`(내 매장: 전환·매장 설정·서버 모드 새 매장 추가 = `StoreCreateScreen(addMode: true)` → `StoreCodeScreen(added: true)`). 전용 위젯은 `employer_parts.dart`(`SegmentedPicker`, `CountStepper`, `SmallButton`, `SuccessStepsScaffold`, `showWageDialog`, `pickStaff`, `pickTime`, `partColors`, `attStyle`, `employerTarget`).
-- `lib/screens/web/` — 사장님 웹(W1–W7, 대타 승인, 템플릿, 매장 설정)과 POS QR(W8–W9).
+- `lib/screens/web/` — 사장님 웹(W1–W7, 대타 승인, 템플릿, 매장 설정)과 POS QR(W8–W9). POS QR(`web_pos_qr_screen.dart`)은 사장님 앱 홈 "출근 QR" 줄에서도 연다(폭 600 미만이면 여백을 줄이고 카드를 화면에 맞춰 줄인다, 로고를 누르면 닫힘).
   - 서버 모드 진입: `web_boot.dart`(`#/auth?access=..` 토큰 처리 → 상태 읽기 → 매장 만들기 / `WebShell` / 모바일 화면), `web_login_screen.dart`(로고 길게 = 테스트 계정), `web_create_store_screen.dart`, `web_view_mode.dart`(PC/모바일 화면 선택·저장 `donbug.webView`), `web_url*.dart`·`web_download*.dart`(웹 전용 조건부 import).
   - `web_shell.dart`: 폭 1100 이상 사이드바, 800–1100 아이콘 레일, 800 미만 상단 바 + 서랍. 로고·매장 이름을 누르면 매장 전환 창(소유 매장 + 서버 모드 "새 매장 추가" = `WebCreateStoreScreen(onCancel:)`). 메뉴 이동은 `WebShell.open(context, WebMenu.xxx)` (dashboard·schedule·staff·substitute·payroll·documents·notice·ai·templates·settings).
   - 웹 공용은 `web_common.dart`: `WebPage`(제목 + 액션, 안 들어가면 액션이 아래 줄), `WebButton`, `WebRow`, `WebSplit`, `WebTable`(`onRowTap`, 좁으면 가로 스크롤), `WebSegmented`, `WebSelect`, `showWebDialog`, `showWebSheet`, `webField`/`webPair`, `DashedBorderPainter`.

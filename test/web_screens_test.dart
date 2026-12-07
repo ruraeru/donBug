@@ -191,7 +191,8 @@ void main() {
   testWidgets('POS: QR 을 누르면 다음 근무자 출근', (tester) async {
     await tester.runAsync(_loadFonts);
     final store = AppStore.seeded(now: _now)..switchRole(Role.employer);
-    for (final size in [const Size(1440, 900), const Size(1024, 700)]) {
+    // 360×740 은 사장님 앱 홈 "출근 QR" 로 여는 폰 화면.
+    for (final size in [const Size(360, 740), const Size(1440, 900), const Size(1024, 700)]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       await tester.pumpWidget(AppScope(

@@ -14,7 +14,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../employer/employer_parts.dart';
 
-/// W8 POS 동적 QR / W9 POS 출근 완료(전체 화면).
+/// W8 POS 동적 QR / W9 POS 출근 완료(전체 화면). 사장님 앱 홈 "출근 QR" 도 이 화면을 연다(좁으면 줄여서 그린다).
 ///
 /// 데모: QR 을 누르면 오늘 아직 출근하지 않은 다음 근무자가 출근한다(W9 토스트).
 class WebPosQrScreen extends StatefulWidget {
@@ -130,6 +130,9 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
     final store = AppScope.of(context);
     final checkedIn = _checked != null;
     final today = store.shiftsOn(store.today);
+    // 폰 폭에서는 여백을 줄이고, 380 폭 카드 두 개는 FittedBox 로 화면에 맞춰 줄인다.
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final pad = narrow ? 20.0 : 48.0;
     final qr = Opacity(
       opacity: checkedIn ? 0.35 : 1,
       child: Container(
@@ -168,34 +171,44 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
         child: Stack(fit: StackFit.expand, children: [
           Column(children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
+              padding: EdgeInsets.symmetric(horizontal: pad, vertical: narrow ? 20 : 36),
               child: Row(children: [
                 // 디자인에 닫기 버튼이 없어 로고 탭으로 POS 모드를 빠져나간다.
-                GestureDetector(
-                  onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                  child: Row(children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SvgPicture.asset('assets/images/app_icon.svg', width: 40, height: 40),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SvgPicture.asset('assets/images/app_icon.svg', width: 40, height: 40),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(store.store.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.style(18, FontWeight.w500, AppColors.surface)),
+                            Text('매장 POS · 출퇴근 인증',
+                                style: AppText.style(
+                                    12, FontWeight.w400, AppColors.textTertiary)),
+                          ]),
+                        ),
+                      ]),
                     ),
-                    const SizedBox(width: 12),
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(store.store.name,
-                          style: AppText.style(18, FontWeight.w500, AppColors.surface)),
-                      Text('매장 POS · 출퇴근 인증',
-                          style: AppText.style(
-                              12, FontWeight.w400, AppColors.textTertiary)),
-                    ]),
-                  ]),
+                  ),
                 ),
-                const Spacer(),
-                Text(clock(store.now), style: AppText.style(32, FontWeight.w500, AppColors.surface)),
+                const SizedBox(width: 12),
+                Text(clock(store.now),
+                    style: AppText.style(narrow ? 24 : 32, FontWeight.w500, AppColors.surface)),
               ]),
             ),
             Expanded(
               // 남는 높이가 있으면 화면 가운데(머리 줄 높이만큼 위로 보정), 넘치면 스크롤.
               child: LayoutBuilder(builder: (context, c) => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(48, 0, 48, 112),
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 112),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: max(0, c.maxHeight - 112)),
                   child: Center(
@@ -204,7 +217,7 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
                       runSpacing: 48,
                       alignment: WrapAlignment.center,
                       children: [
-                        GestureDetector(
+                        FittedBox(fit: BoxFit.scaleDown, child: GestureDetector(
                           onTap: checkedIn || store.remote ? null : _scan,
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             qr,
@@ -231,8 +244,8 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
                                       15, FontWeight.w400, AppColors.textTertiary)),
                             ]),
                           ]),
-                        ),
-                        Container(
+                        )),
+                        FittedBox(fit: BoxFit.scaleDown, child: Container(
                           width: 380,
                           padding: const EdgeInsets.all(22),
                           decoration: BoxDecoration(
@@ -261,7 +274,7 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
                               ],
                             ],
                           ),
-                        ),
+                        )),
                       ],
                     ),
                   ),
@@ -272,9 +285,10 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
           if (_checked case (final title, final caption))
             Positioned(
               bottom: 32,
-              left: 0,
-              right: 0,
-              child: Center(child: _CheckedInToast(title, caption)),
+              left: 16,
+              right: 16,
+              child: Center(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: _CheckedInToast(title, caption))),
             ),
         ]),
       ),
