@@ -12,6 +12,9 @@ import 'web_view_mode.dart';
 
 enum _Phase { loading, login, createStore, ready, mobile }
 
+/// 웹: 앱을 연 주소의 해시(`/auth?access=..`). 경로 주소 방식은 엔진이 시작하면서 해시를 지우므로 main 이 먼저 잡아 둔다.
+String? initialWebFragment;
+
 /// 서버 모드 웹 진입. 토큰 확인 → 상태 읽기 → (매장 없으면 만들기) → [WebShell].
 class WebBoot extends StatefulWidget {
   const WebBoot({super.key, required this.store});
@@ -41,7 +44,8 @@ class _WebBootState extends State<WebBoot> {
 
   /// 카카오 콜백이 `/#/auth?access=..&refresh=..` 또는 `?error=..` 로 돌려보낸다.
   Future<void> _start() async {
-    final frag = Uri.base.fragment;
+    final frag = initialWebFragment ?? Uri.base.fragment;
+    initialWebFragment = null;
     final q = frag.contains('?') ? Uri.splitQueryString(frag.split('?').last) : <String, String>{};
     if (frag.startsWith('/auth')) {
       clearAddressFragment();
