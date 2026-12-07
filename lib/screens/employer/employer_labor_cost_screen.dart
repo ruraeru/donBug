@@ -33,10 +33,11 @@ class _EmployerLaborCostScreenState extends State<EmployerLaborCostScreen> {
           (DateTime(month.year, month.month - i),
               store.laborTotal(month.year, month.month - i, projected: current && i == 0)),
     ];
-    final workers = [
-      for (final s in store.state.staff.where((s) => s.storeId == store.store.id))
-        (s, store.payslip(s.id, month.year, month.month, projected: current)),
-    ].where((w) => w.$2.gross > 0).toList()
+    // 정산 확정한 달은 고정 금액(웹 인건비 화면과 같은 값).
+    final workers = store
+        .payrollRows(month.year, month.month, projected: current)
+        .where((w) => w.$2.gross > 0)
+        .toList()
       ..sort((a, b) => b.$2.net.compareTo(a.$2.net));
     final missingClockOut = workers.fold(0, (n, w) => n + w.$2.missingClockOut);
 

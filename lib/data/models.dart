@@ -346,13 +346,15 @@ class Store {
     this.defaultDeduction = Deduction.biz33,
     required this.parts,
     Map<String, int>? monthlyTotals,
+    Map<String, PayrollSettlement>? settlements,
     this.scheduleConfirmedAt,
     this.openMin = 480,
     this.closeMin = 1320,
     this.weekendOpenMin = 480,
     this.weekendCloseMin = 1320,
     this.sizeMode = SizeMode.auto,
-  }) : monthlyTotals = monthlyTotals ?? {};
+  })  : monthlyTotals = monthlyTotals ?? {},
+        settlements = settlements ?? {};
 
   final String id;
   String name;
@@ -378,6 +380,9 @@ class Store {
   /// 'yyyy-MM' → 지난 달 인건비 합계(추이 차트용 상수).
   Map<String, int> monthlyTotals;
 
+  /// 'yyyy-MM' → 인건비 정산 확정. 없는 달은 실시간 계산. (예전 저장본·서버 응답엔 없을 수 있다.)
+  Map<String, PayrollSettlement> settlements;
+
   /// 근무표를 마지막으로 확정한 시각(ISO).
   String? scheduleConfirmedAt;
 
@@ -399,6 +404,7 @@ class Store {
         'defaultDeduction': defaultDeduction.name,
         'parts': [for (final p in parts) p.toJson()],
         'monthlyTotals': monthlyTotals,
+        'settlements': {for (final e in settlements.entries) e.key: e.value.toJson()},
         'scheduleConfirmedAt': scheduleConfirmedAt,
         'openMin': openMin,
         'closeMin': closeMin,
@@ -419,12 +425,68 @@ class Store {
         defaultDeduction: _enum(Deduction.values, j['defaultDeduction'], Deduction.biz33),
         parts: [for (final p in j['parts']) PartTemplate.fromJson((p as Map).cast<String, dynamic>())],
         monthlyTotals: ((j['monthlyTotals'] ?? const {}) as Map).cast<String, int>(),
+        settlements: {
+          for (final e in ((j['settlements'] ?? const {}) as Map).entries)
+            e.key as String: PayrollSettlement.fromJson((e.value as Map).cast<String, dynamic>()),
+        },
         scheduleConfirmedAt: j['scheduleConfirmedAt'],
         openMin: j['openMin'] ?? 480,
         closeMin: j['closeMin'] ?? 1320,
         weekendOpenMin: j['weekendOpenMin'] ?? 480,
         weekendCloseMin: j['weekendCloseMin'] ?? 1320,
         sizeMode: _enum(SizeMode.values, j['sizeMode'], SizeMode.auto),
+      );
+}
+
+/// 한 달 인건비 정산 확정. 확정한 시점의 직원별 금액을 고정해 둔다(서버 모드는 서버가 계산한 값).
+class PayrollSettlement {
+  PayrollSettlement({required this.confirmedAt, required this.rows});
+
+  /// 확정한 시각(ISO).
+  final String confirmedAt;
+  final List<SettledPay> rows;
+
+  Map<String, dynamic> toJson() => {
+        'confirmedAt': confirmedAt,
+        'rows': [for (final r in rows) r.toJson()],
+      };
+
+  factory PayrollSettlement.fromJson(Map<String, dynamic> j) => PayrollSettlement(
+        confirmedAt: j['confirmedAt'],
+        rows: [for (final r in j['rows'] ?? const []) SettledPay.fromJson((r as Map).cast<String, dynamic>())],
+      );
+}
+
+/// 확정한 직원 한 명의 금액(`Payslip` 의 숫자 항목).
+class SettledPay {
+  const SettledPay({
+    required this.staffId,
+    required this.minutes,
+    required this.base,
+    required this.weeklyHoliday,
+    required this.premium,
+    required this.deduction,
+  });
+
+  final String staffId;
+  final int minutes, base, weeklyHoliday, premium, deduction;
+
+  Map<String, dynamic> toJson() => {
+        'staffId': staffId,
+        'minutes': minutes,
+        'base': base,
+        'weeklyHoliday': weeklyHoliday,
+        'premium': premium,
+        'deduction': deduction,
+      };
+
+  factory SettledPay.fromJson(Map<String, dynamic> j) => SettledPay(
+        staffId: '${j['staffId']}',
+        minutes: j['minutes'] ?? 0,
+        base: j['base'] ?? 0,
+        weeklyHoliday: j['weeklyHoliday'] ?? 0,
+        premium: j['premium'] ?? 0,
+        deduction: j['deduction'] ?? 0,
       );
 }
 
