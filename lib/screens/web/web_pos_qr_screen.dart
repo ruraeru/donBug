@@ -39,6 +39,9 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
   DateTime? _expiresAt;
   String? _error;
   bool _fetching = false;
+  /// 받는 중에 다시 받으라는 신호가 오면 끝난 뒤 한 번 더 받는다(받는 중인 응답은 쓰이기 전 토큰일 수 있다).
+  bool _again = false;
+  AppStore? _watched;
 
   @override
   void initState() {
@@ -59,13 +62,26 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final store = AppScope.read(context);
-      if (store.remote) _refreshToken(store);
+      if (!store.remote) return;
+      _refreshToken(store);
+      // 토큰은 출근 한 번에만 쓰여서, 쓰이면 서버가 새 토큰을 준다. 출근은 롱 폴링 → reload 로 알려지므로
+      // 상태가 바뀔 때마다 다시 받아 다음 직원이 죽은 QR 을 스캔하지 않게 한다(롱 폴링이 끊겨도 10초 reload).
+      _watched = store..addListener(_onStoreChanged);
     });
+  }
+
+  void _onStoreChanged() {
+    if (_fetching) {
+      _again = true;
+    } else {
+      _refreshToken(_watched!);
+    }
   }
 
   Future<void> _refreshToken(AppStore store) async {
     if (_fetching) return;
     _fetching = true;
+    _again = false;
     try {
       final j = await store.api!.get('/api/v1/stores/${store.store.id}/qr-token') as Map<String, dynamic>;
       if (!mounted) return;
@@ -81,6 +97,7 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
     } finally {
       _fetching = false;
     }
+    if (_again && mounted) _refreshToken(store);
   }
 
   /// 만료까지 남은 초 (서버 모드).
@@ -89,6 +106,7 @@ class _WebPosQrScreenState extends State<WebPosQrScreen> {
   @override
   void dispose() {
     _timer.cancel();
+    _watched?.removeListener(_onStoreChanged);
     super.dispose();
   }
 
