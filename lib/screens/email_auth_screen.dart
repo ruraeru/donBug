@@ -20,6 +20,7 @@ class EmailAuthScreen extends StatefulWidget {
 class _EmailAuthScreenState extends State<EmailAuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _password2 = TextEditingController();
   final _name = TextEditingController();
   final _code = TextEditingController();
   var _mode = _Mode.login;
@@ -28,7 +29,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
 
   @override
   void dispose() {
-    for (final c in [_email, _password, _name, _code]) {
+    for (final c in [_email, _password, _password2, _name, _code]) {
       c.dispose();
     }
     super.dispose();
@@ -43,6 +44,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     if (_mode == _Mode.signup && _name.text.trim().isEmpty) return '이름을 입력해 주세요';
     if (!RegExp(r'^\d{6}$').hasMatch(_code.text.trim())) return '메일로 받은 인증 코드 6자리를 입력해 주세요';
     if (_password.text.length < 8) return '비밀번호는 8자 이상으로 정해 주세요';
+    if (_mode == _Mode.signup && _password.text != _password2.text) return '비밀번호 확인이 비밀번호와 달라요';
     return null;
   }
 
@@ -51,6 +53,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
         _codeSent = false;
         _code.clear();
         _password.clear();
+        _password2.clear();
       });
 
   Future<void> _run(Future<void> Function() action) async {
@@ -170,6 +173,15 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                           hint: needsCode ? '8자 이상' : null,
                           obscureText: true,
                           autofillHints: [needsCode ? AutofillHints.newPassword : AutofillHints.password])),
+                  if (_mode == _Mode.signup) ...[
+                    const SizedBox(height: 20),
+                    LabeledField('비밀번호 확인',
+                        child: AppTextField(
+                            controller: _password2,
+                            hint: '비밀번호를 한 번 더 입력해 주세요',
+                            obscureText: true,
+                            autofillHints: const [AutofillHints.newPassword])),
+                  ],
                   const SizedBox(height: 28),
                   AppButton(_busy ? doing : action, onPressed: _busy ? null : _submit),
                   const SizedBox(height: 12),
