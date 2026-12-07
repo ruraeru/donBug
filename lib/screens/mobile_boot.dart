@@ -114,19 +114,25 @@ Future<void> testAccountLogin(BuildContext context) async {
   try {
     final j = await store.api!.post('/api/auth/kakao/token', {'accessToken': token})
         as Map<String, dynamic>;
-    await store.api!.setTokens(j['accessToken'] as String, j['refreshToken'] as String);
-    if (!context.mounted) return;
-    // 웹은 WebBoot 가 상태를 읽고 PC/모바일 화면을 고른다.
-    if (kIsWeb) {
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => WebBoot(store: store)), (_) => false);
-      return;
-    }
-    await store.reload();
-    if (context.mounted) enterApp(context);
+    if (context.mounted) await enterWithTokens(context, j);
   } catch (e) {
     if (context.mounted) showToast(context, '테스트 로그인 실패: $e');
   }
+}
+
+/// 서버가 준 토큰(`{accessToken, refreshToken}`)을 저장하고 앱으로 들어간다(테스트 계정·이메일 로그인 공용).
+Future<void> enterWithTokens(BuildContext context, Map<String, dynamic> j) async {
+  final store = AppScope.read(context);
+  await store.api!.setTokens(j['accessToken'] as String, j['refreshToken'] as String);
+  if (!context.mounted) return;
+  // 웹은 WebBoot 가 상태를 읽고 PC/모바일 화면을 고른다.
+  if (kIsWeb) {
+    Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => WebBoot(store: store)), (_) => false);
+    return;
+  }
+  await store.reload();
+  if (context.mounted) enterApp(context);
 }
 
 /// 서버 상태로 첫 화면을 정한다: 매장 없음 → 역할 선택, 가입 대기 → 대기 화면, 그 밖 → 역할별 셸.
