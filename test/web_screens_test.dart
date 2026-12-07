@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:donbug/data/app_scope.dart';
 import 'package:donbug/data/app_store.dart';
+import 'package:donbug/data/format.dart';
 import 'package:donbug/data/models.dart';
 import 'package:donbug/screens/web/web_common.dart';
 import 'package:donbug/screens/web/web_pos_qr_screen.dart';
@@ -191,7 +192,8 @@ void main() {
   testWidgets('POS: QR 을 누르면 다음 근무자 출근', (tester) async {
     await tester.runAsync(_loadFonts);
     final store = AppStore.seeded(now: _now)..switchRole(Role.employer);
-    for (final size in [const Size(1440, 900), const Size(1024, 700)]) {
+    // 360×740 은 사장님 앱 홈 "출근 QR" 로 여는 폰 화면.
+    for (final size in [const Size(360, 740), const Size(1440, 900), const Size(1024, 700)]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       await tester.pumpWidget(AppScope(
@@ -209,5 +211,45 @@ void main() {
         waiting - 1);
     await tester.pump(const Duration(seconds: 4));
     expect(find.textContaining('출근 완료'), findsNothing);
+  });
+
+  testWidgets('인건비: 이번 달은 확정 안 됨, 지난달 확정 → 확정됨 표시 · 고정 값, 확정 취소(확인 창)', (tester) async {
+    await tester.runAsync(_loadFonts);
+    final store = await open(tester, '인건비');
+    await tester.tap(find.text('정산 확정'));
+    await tester.pump();
+    expect(find.textContaining('아직 끝나지 않아 정산을 확정할 수 없어요'), findsOneWidget);
+    expect(store.settlementOf(2026, 5), isNull);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    await tester.tap(find.byTooltip('이전 달'));
+    await tester.pumpAndSettle();
+    await _shot(tester, 'payroll_before_settle');
+    final net = store.payrollRows(2026, 4).first.$2.net;
+    expect(find.text(comma(net)), findsOneWidget);
+
+    await tester.tap(find.text('정산 확정'));
+    await tester.pumpAndSettle();
+    expect(store.settlementOf(2026, 4), isNotNull);
+    expect(find.text('확정됨 · 2026.05.14 14:30'), findsOneWidget);
+    expect(find.text('확정 취소'), findsOneWidget);
+    expect(find.text(comma(net)), findsOneWidget);
+    await _shot(tester, 'payroll_after_settle');
+    for (final size in _sizes.skip(1)) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '확정 상태 @ $size');
+    }
+    await _shot(tester, 'payroll_after_settle_800');
+    tester.view.physicalSize = _sizes.first;
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('확정 취소'));
+    await tester.pumpAndSettle();
+    expect(find.text('4월 정산 확정을 취소할까요?'), findsOneWidget);
+    await tester.tap(find.text('확정 취소').last);
+    await tester.pumpAndSettle();
+    expect(store.settlementOf(2026, 4), isNull);
+    expect(find.text('정산 확정'), findsOneWidget);
   });
 }
